@@ -543,9 +543,9 @@ proc packageNimDir(package: NimblePackage): string =
 proc getNimsuggestPath(
     ls: LanguageServer, conf: NlsConfig, file: Path
 ): Future[string] {.async: (raises: [CancelledError, OSError]).} =
-  let ret = expandTilde(conf.nimsuggestPath.get(""))
-  if ret != "":
-    ret
+  let nsPath = expandTilde(conf.nimsuggestPath.get(""))
+  if nsPath != "":
+    nsPath
   else:
     let package = await ls.nimblePackage(file)
     let nimDir = package.packageNimDir
