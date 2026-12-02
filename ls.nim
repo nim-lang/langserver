@@ -536,41 +536,34 @@ proc nimblePackage(
   await ls.nimblePackageLoads.getOrDefault(nimbleFile).join()
   ls.nimblePackages.getOrDefault(nimbleFile)
 
-proc getNimsuggestPathAndVersion(
+proc packageNimDir(package: NimblePackage): string =
+  let ret = package.nimDir.get ""
+  if ret != "" and ret.dirExists: ret else: ""
+
+proc getNimsuggestPath(
     ls: LanguageServer, conf: NlsConfig, file: Path
-): Future[(string, string)] {.async: (raises: [CancelledError, OSError, IOError]).} =
-  var nimsuggestPath = expandTilde(conf.nimsuggestPath.get(""))
-  var nimVersion = ""
-  if nimsuggestPath == "":
-    let package = await ls.nimblePackage(file)
-    let nimDir = package.nimDir.get ""
-    if nimDir != "" and nimDir.dirExists:
-      nimVersion = (await getNimVersion(nimDir)) & " from " & nimDir
-      nimsuggestPath = nimDir / "nimsuggest".addFileExt(ExeExt)
-    else:
-      nimVersion = await getNimVersion("")
-      nimsuggestPath = findExe "nimsuggest"
+): Future[string] {.async: (raises: [CancelledError, OSError]).} =
+  let ret = expandTilde(conf.nimsuggestPath.get(""))
+  if ret != "":
+    ret
   else:
-    nimVersion = await getNimVersion(nimsuggestPath.parentDir)
-  # await ls.showMessage(fmt "Using {nimVersion}", MessageType.Info)
-  debug "Using {nimVersion}", nimVersion = nimVersion
-  (nimsuggestPath, nimVersion)
+    let package = await ls.nimblePackage(file)
+    let nimDir = package.packageNimDir
+    if nimDir != "":
+      nimDir / "nimsuggest".addFileExt(ExeExt)
+    else:
+      findExe "nimsuggest"
 
 proc getNimPath*(
     ls: LanguageServer, conf: NlsConfig, file: Path
-): Future[Option[string]] {.async: (raises: [CancelledError, OSError, IOError]).} =
-  if conf.nimsuggestPath.isSome and conf.nimsuggestPath.get().fileExists():
-    some(conf.nimsuggestPath.get.parentDir / "nim".addFileExt(ExeExt))
+): Future[Option[string]] {.async: (raises: [CancelledError, OSError]).} =
+  let nsPath = await getNimsuggestPath(ls, conf, file)
+  if nsPath != "" and nsPath.fileExists():
+    some(nsPath.parentDir / "nim".addFileExt(ExeExt))
   else:
-    let (nimsuggestPath, _) = await ls.getNimsuggestPathAndVersion(conf, file)
-    let path =
-      if nimsuggestPath.fileExists():
-        nimsuggestPath.parentDir / "nim".addFileExt(ExeExt)
-      else:
-        findExe "nim"
-
-    if path != "":
-      some(path)
+    let exe = findExe "nim"
+    if exe != "":
+      some(exe)
     else:
       warn "Failed to find nim path"
       none(string)
@@ -1192,11 +1185,12 @@ proc createOrRestartNimsuggestImpl(
       let
         configuration = await ls.workspaceConfigurationWait()
         workingDir = await ls.getWorkingDir(projectFile)
-        (nimsuggestPath, version) =
-          await ls.getNimsuggestPathAndVersion(configuration, projectFile)
+        nimsuggestPath = await ls.getNimsuggestPath(configuration, projectFile)
+        version = await getNimVersion(nimsuggestPath.parentDir)
         errorCallback = partial(onErrorCallback, ls)
 
-      debug "Creating new nimsuggest project", projectFile = projectFile
+      debug "Creating new nimsuggest project",
+        projectFile = projectFile, nimVersion = version, nimsuggestPath = nimsuggestPath
 
       await createNimsuggest(
         projectFile,
