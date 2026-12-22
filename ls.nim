@@ -91,6 +91,8 @@ type
       #timeout for the nimsuggest startup + initial compilation
     nimsuggestMaxMemory*: Option[int]
       #memory cap per nimsuggest process in MB. zero means unlimited
+    nimsuggestParallelBuild*: Option[int]
+      #max number of parallel build jobs, nimsuggest2 only. zero means all cores
     useNimTrack*: Option[bool]
 
   NlsSettings* = object
@@ -1223,6 +1225,7 @@ proc createOrRestartNimsuggestImpl(
         configuration.nimsuggestMaxMemory,
         configuration.nimsuggestTimeout.get(NIMSUGGEST_STARTUP_TIMEOUT),
         otherProjects,
+        configuration.nimsuggestParallelBuild
       )
     except CancelledError as exc:
       debug "Create/restart nimsuggest cancelled", projectFile = projectFile
