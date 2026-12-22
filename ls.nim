@@ -37,6 +37,7 @@ const
   NIM_EXPAND_MACRO_BY_DEFAULT* = false
   NIM_MAX_NS_PROCESSES* = 1
   NIMSUGGEST_EXTS = [".nim", ".nims", ".nimble"]
+  NIM_MAX_NS_INITS* = 1
 
 type
   NlsNimsuggestConfig* = ref object of RootObj
@@ -87,6 +88,8 @@ type
     nimExpandMacro*: Option[bool]
     maxNimsuggestProcesses*: Option[int]
       #max number of nimsuggest processes to keep alive. zero means unlimited
+    maxNimsuggestInits*: Option[int]
+      #max number of nimsuggest2 processes starting at once. zero means unlimited
     nimsuggestTimeout*: Option[int]
       #timeout for the nimsuggest startup + initial compilation
     nimsuggestMaxMemory*: Option[int]
@@ -156,6 +159,8 @@ type
     workspaceFolders*: seq[Path]
     projectFiles*: Table[Path, Project]
     nimsuggestCreations*: Table[Path, Future[void].Raising([CancelledError])]
+    nimsuggestInitSlots*: AsyncSemaphore
+      #Held by a nimsuggest2 while it starts, as it builds the project
     openFiles*: Table[Path, NlsFileInfo]
     workspaceConfiguration*: NlsConfig
       #What the client configured us with, or the defaults until it does.
@@ -228,9 +233,14 @@ proc call*[T](
 ): Future[JsonString] {.async: (raw: true, raises: [CancelledError, JsonRpcError]).} =
   ls.callAction(name, JsonString LspJson.encode(params))
 
+func newNimsuggestInitSlots(conf: NlsConfig): AsyncSemaphore =
+  let maxInits = conf.maxNimsuggestInits.get(NIM_MAX_NS_INITS)
+  newAsyncSemaphore(if maxInits > 0: maxInits else: int.high)
+
 proc initLs*(params: CommandLineParams, storageDir: string): LanguageServer =
   LanguageServer(
     workspaceConfiguration: NlsConfig(),
+    nimsuggestInitSlots: newNimsuggestInitSlots(NlsConfig()),
     workspaceConfigurationReady: Future[void].Raising([CancelledError]).init("initLs"),
     filesWithDiags: initHashSet[Path](),
     serverMode: params.mode.get(),
@@ -292,6 +302,8 @@ proc parseWorkspaceConfiguration*(configuration: JsonString): NlsConfig =
     NlsConfig()
 
 proc setWorkspaceConfiguration*(ls: LanguageServer, conf: NlsConfig) {.raises: [].} =
+  if conf.maxNimsuggestInits != ls.workspaceConfiguration.maxNimsuggestInits:
+    ls.nimsuggestInitSlots = newNimsuggestInitSlots(conf)
   ls.workspaceConfiguration = conf
   if not ls.workspaceConfigurationReady.finished:
     ls.workspaceConfigurationReady.complete()
@@ -1171,6 +1183,23 @@ proc onErrorCallback(
       )
       ls.sendStatusChanged()
 
+func initSlots(ls: LanguageServer, nimsuggestPath: string): AsyncSemaphore =
+  if nimsuggestPath.isNimsuggest2:
+    ls.nimsuggestInitSlots
+  else:
+    newAsyncSemaphore(int.high)
+
+template withSlot(slots: AsyncSemaphore, body: untyped): untyped =
+  let semaphore = slots
+  await semaphore.acquire()
+  try:
+    body
+  finally:
+    try:
+      semaphore.release()
+    except AsyncSemaphoreError as exc:
+      raiseAssert exc.msg
+
 proc createOrRestartNimsuggestImpl(
     ls: LanguageServer, projectFile: Path, path: Path
 ): Future[void] {.async: (raises: [CancelledError]).} =
@@ -1214,19 +1243,20 @@ proc createOrRestartNimsuggestImpl(
       debug "Creating new nimsuggest project",
         projectFile = projectFile, nimVersion = version, nimsuggestPath = nimsuggestPath
 
-      await createNimsuggest(
-        projectFile,
-        nimsuggestPath,
-        version,
-        errorCallback,
-        workingDir,
-        configuration.logNimsuggest.get(false),
-        configuration.exceptionHintsEnabled,
-        configuration.nimsuggestMaxMemory,
-        configuration.nimsuggestTimeout.get(NIMSUGGEST_STARTUP_TIMEOUT),
-        otherProjects,
-        configuration.maxNimsuggestBuildProcesses,
-      )
+      withSlot(ls.initSlots(nimsuggestPath)):
+        await createNimsuggest(
+          projectFile,
+          nimsuggestPath,
+          version,
+          errorCallback,
+          workingDir,
+          configuration.logNimsuggest.get(false),
+          configuration.exceptionHintsEnabled,
+          configuration.nimsuggestMaxMemory,
+          configuration.nimsuggestTimeout.get(NIMSUGGEST_STARTUP_TIMEOUT),
+          otherProjects,
+          configuration.maxNimsuggestBuildProcesses,
+        )
     except CancelledError as exc:
       debug "Create/restart nimsuggest cancelled", projectFile = projectFile
       raise exc

@@ -1,4 +1,5 @@
 import
+  chronos,
   std/[options, json, os, sequtils, tables],
   json_rpc/[rpcclient],
   unittest2,
@@ -194,3 +195,46 @@ suite "Last used nimsuggest over the cap":
     check (waitFor ls.tryGetNimsuggest(hwPath)).isNone
     check ls.openFiles[hwPath].nimsuggestProject.len == 0
     check ls.projectFiles.len == 1
+
+suite "Nimsuggest instances starting at once":
+  let cmdParams =
+    CommandLineParams(mode: some lsp, transport: some socket, port: getNextFreePort())
+  let ls = main(cmdParams)
+  let client = newClient(cmdParams.port)
+  let rootPath = RootFile.fixturePath
+  # It doesn't exist, so it fails to start once it gets a slot
+  let nimsuggest2 = NlsConfig(nimsuggestPath: some("missing" / "nimsuggest2"))
+  discard waitFor client.initialize(initParams())
+
+  teardown:
+    waitFor ls.stopNimsuggests()
+
+  suiteTeardown:
+    waitFor ls.shutdownNimsuggest()
+
+  test "maxNimsuggestInits sets the slots":
+    ls.setWorkspaceConfiguration(NlsConfig())
+    check ls.nimsuggestInitSlots.availableSlots == 1
+    ls.setWorkspaceConfiguration(NlsConfig(maxNimsuggestInits: some 2))
+    check ls.nimsuggestInitSlots.availableSlots == 2
+    ls.setWorkspaceConfiguration(NlsConfig(maxNimsuggestInits: some 0))
+    check ls.nimsuggestInitSlots.availableSlots == int.high
+
+  test "the old nimsuggest starts without a slot":
+    ls.setWorkspaceConfiguration(NlsConfig())
+    check ls.nimsuggestInitSlots.tryAcquire()
+    waitFor ls.createOrRestartNimsuggest(rootPath).wait(60.seconds)
+    check not ls.projectFiles[rootPath].failed
+    ls.nimsuggestInitSlots.release()
+
+  test "nimsuggest2 waits for a slot and gives it back":
+    ls.setWorkspaceConfiguration(nimsuggest2)
+    let slots = ls.nimsuggestInitSlots
+    check slots.tryAcquire()
+    let creation = ls.createOrRestartNimsuggest(rootPath)
+    check not waitUntil(creation.finished, timeout = 1.seconds)
+
+    slots.release()
+    waitFor creation.wait(60.seconds)
+    check ls.projectFiles[rootPath].failed
+    check slots.availableSlots == 1
