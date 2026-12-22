@@ -361,6 +361,12 @@ proc projectArgs*(
       if other != root:
         result.add other.string
 
+func parallelBuildArgs*(
+    nimsuggestPath: string, parallelBuild: Option[int]
+): seq[string] =
+  if parallelBuild.isSome and isNimsuggest2(nimsuggestPath):
+    result.add("--parallelBuild:" & $parallelBuild.get())
+
 proc createNimsuggest*(
     root: Path,
     nimsuggestPath: string,
@@ -418,8 +424,7 @@ proc createNimsuggest*(
         args.add("--maxMemory:" & $maxMemory.get())
       else:
         warn "ignoring nimsuggestMaxMemory: nimsuggest has no --maxMemory support"
-    if parallelBuild.isSome and nimsuggestPath.splitFile.name == "nimsuggest2":
-      args.add("--parallelBuild:" & $parallelBuild.get())
+    args.add(parallelBuildArgs(nimsuggestPath, parallelBuild))
     if nsExceptionInlayHints in ns.capabilities:
       if enableExceptionInlayHints:
         args.add("--exceptionInlayHints:on")

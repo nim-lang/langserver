@@ -1,5 +1,5 @@
 import
-  std/[os, strutils, options, sequtils, tempfiles],
+  std/[os, strutils, options, sequtils],
   chronos,
   chronos/asyncproc,
   unittest2,
@@ -197,32 +197,10 @@ suite "Nimsuggest error handling":
     check errorCount == 0
 
 suite "Nimsuggest parallel build":
-  let
-    helloWorldFile = paths.getCurrentDir() / "tests/projects/hw/hw.nim"
-    nimsuggest = findExe("nimsuggest")
-
-  proc parallelBuildArgs(nimsuggestPath: string, parallelBuild: Option[int]): seq[string] =
-    let project = createNimsuggest(
-      helloWorldFile,
-      nimsuggestPath,
-      "",
-      proc(pr: Project) {.async: (raises: []).} =
-        discard,
-      parallelBuild = parallelBuild,
-    ).waitFor
-    check not project.failed
-    result = project.ns.args.filterIt(it.startsWith("--parallelBuild"))
-    waitFor project.stopWait()
+  test "nimsuggest2 gets --parallelBuild only when it is set":
+    check parallelBuildArgs("bin" / "nimsuggest2", some 2) == @["--parallelBuild:2"]
+    check parallelBuildArgs("bin" / "nimsuggest2.exe", some 2) == @["--parallelBuild:2"]
+    check parallelBuildArgs("bin" / "nimsuggest2", none int).len == 0
 
   test "the old nimsuggest never gets --parallelBuild":
-    check parallelBuildArgs(nimsuggest, some 2).len == 0
-
-  when not defined(windows):
-    test "nimsuggest2 gets --parallelBuild only when it is set":
-      let dir = createTempDir("nimsuggest2_", "")
-      defer:
-        removeDir(dir)
-      let nimsuggest2 = dir / "nimsuggest2"
-      createSymlink(nimsuggest, nimsuggest2)
-      check parallelBuildArgs(nimsuggest2, some 2) == @["--parallelBuild:2"]
-      check parallelBuildArgs(nimsuggest2, none int).len == 0
+    check parallelBuildArgs("bin" / "nimsuggest", some 2).len == 0
