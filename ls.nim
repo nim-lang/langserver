@@ -504,7 +504,8 @@ proc loadNimblePackage(
       MessageType.Warning,
     )
   package.sourceDir = packageDir / srcDir.Path
-  package.entryPoints = entryPoints.mapIt(packageDir / it.Path).filterIt(it.fileExists)
+  package.entryPoints =
+    entryPoints.mapIt(packageDir / it.Path).filterIt(it.fileExists).deduplicate
   let projectFile = package.sourceDir / Path(name & ".nim")
   if name.len > 0 and fileExists(projectFile):
     package.projectFile = projectFile
@@ -602,10 +603,11 @@ proc getProjectFileAutoGuess*(
     inc up
 
 proc multiProjectFile(
-    conf: NlsConfig, package: NimblePackage, file: Path
-): Path {.raises: [OSError].} =
+    ls: LanguageServer, conf: NlsConfig, package: NimblePackage, file: Path
+): Future[Path] {.async: (raises: [CancelledError, OSError]).} =
+  let nsPath = await ls.getNimsuggestPath(conf, file)
   if package.entryPoints.len > 0 and file.splitFile.ext == ".nim" and
-      supportsMultiProject(getNimsuggestPath(conf, package)):
+      supportsMultiProject(nsPath):
     package.entryPoints[0]
   else:
     Path("")
@@ -640,15 +642,16 @@ proc getProjectFile*(
         file = file, matchedRegex = mapping.fileRegex
 
   let package = await ls.nimblePackage(file)
-  let multiProject = multiProjectFile(conf, package, file)
-  if multiProject.len > 0:
-    debug "Found nimble entry points", projectFile = multiProject
-    result = multiProject
-  elif package.projectFile.len > 0:
-    debug "Found nimble project", projectFile = package.projectFile
-    result = package.projectFile
-  else:
-    result = await ls.getProjectFileAutoGuess(file)
+  let multiProject = await ls.multiProjectFile(conf, package, file)
+  result =
+    if multiProject.len > 0:
+      debug "Found nimble entry points", projectFile = multiProject
+      multiProject
+    elif package.projectFile.len > 0:
+      debug "Found nimble project", projectFile = package.projectFile
+      package.projectFile
+    else:
+      await ls.getProjectFileAutoGuess(file)
 
   if result.len == 0:
     result = file
