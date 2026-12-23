@@ -349,6 +349,18 @@ proc failedProject*(root: Path, errorMessage: string): Project =
   result.failed = true
   result.errorMessage = errorMessage
 
+proc isNimsuggest2*(nimsuggestPath: string): bool =
+  nimsuggestPath.splitFile.name == "nimsuggest2"
+
+proc projectArgs*(
+    root: Path, nimsuggestPath: string, otherProjects: seq[Path]
+): seq[string] =
+  result = @[root.string]
+  if isNimsuggest2(nimsuggestPath):
+    for other in otherProjects:
+      if other != root:
+        result.add other.string
+
 proc createNimsuggest*(
     root: Path,
     nimsuggestPath: string,
@@ -359,6 +371,7 @@ proc createNimsuggest*(
     enableExceptionInlayHints: bool = false,
     maxMemory: Option[int] = none int,
     startupTimeout = NIMSUGGEST_STARTUP_TIMEOUT,
+    otherProjects: seq[Path] = @[],
 ): Future[Project] {.async: (raises: [CancelledError]).} =
   ## A nimsuggest that does not start is returned failed
   result = newProject(root, nimsuggestPath, version)
@@ -390,7 +403,9 @@ proc createNimsuggest*(
     ns.protocolVersion = await detectNimsuggestVersion(root, nimsuggestPath, workingDir)
     if ns.protocolVersion > HighestSupportedNimSuggestProtocolVersion:
       ns.protocolVersion = HighestSupportedNimSuggestProtocolVersion
-    var args = @[root.string, "--v" & $ns.protocolVersion, "--autobind"] & extraArgs
+    var args =
+      projectArgs(root, nimsuggestPath, otherProjects) &
+      @["--v" & $ns.protocolVersion, "--autobind"] & extraArgs
     if ns.protocolVersion >= 4:
       args.add("--clientProcessId:" & $getCurrentProcessId())
     if enableLog:

@@ -231,6 +231,29 @@ suite "Nimble packages":
     else:
       check nimPath == some(findExe "nim")
 
+  test "with nimsuggest2, every module of a package goes to its first entry point":
+    let package = projectsDir / "multientry"
+    let server = package / "app" / "server.nim"
+    ls.setWorkspaceConfiguration(NlsConfig(nimsuggestPath: some "nimsuggest2"))
+    defer:
+      ls.setWorkspaceConfiguration(NlsConfig())
+    # nimble dump also names `multientry.nim`, which does not exist
+    check (waitFor ls.getProjectFile(server)) == server
+    check ls.nimblePackages[package / "multientry.nimble"].entryPoints ==
+      @[server, package / "tools" / "cli.nim"]
+    check (waitFor ls.getProjectFile(package / "tools" / "cli.nim")) == server
+    check (waitFor ls.getProjectFile(package / "vendor" / "dep" / "dep.nim")) ==
+      server
+    check (waitFor ls.getProjectFile(package / "multientry.nimble")) !=
+      server
+
+  test "with another nimsuggest, the modules of a package without a project file are guessed":
+    let dep = projectsDir / "multientry" / "vendor" / "dep" / "dep.nim"
+    ls.setWorkspaceConfiguration(NlsConfig(nimsuggestPath: some "nimsuggest"))
+    defer:
+      ls.setWorkspaceConfiguration(NlsConfig())
+    check (waitFor ls.getProjectFile(dep)) == dep
+
   test "no nimble dump is started once stopped":
     let nimbleFile = projectsDir / "multimodules" / "multimodules.nimble"
     check nimbleFile notin ls.nimblePackageLoads
