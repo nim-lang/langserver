@@ -7,6 +7,9 @@ import
   ../protocol/types,
   ./testhelpers
 
+when defined(posix):
+  from std/posix import nil
+
 const inputLine =
   "def	skProc	hw.a	proc (){.noSideEffect, gcsafe.}	hw/hw.nim	1	5	\"\"	100"
 const inputLineWithEndLine =
@@ -172,3 +175,25 @@ suite "Nimsuggest error handling":
     waitFor projectFut.cancelAndWait()
     check projectFut.cancelled
     check errorCount == 0
+
+# Windows has no process groups
+when defined(posix):
+  suite "Nimsuggest process group":
+    test "nimsuggest leads its own process group":
+      let helloWorldFile = paths.getCurrentDir() / "tests/projects/hw/hw.nim"
+      let project = createNimsuggest(helloWorldFile).waitFor
+      let pid = posix.Pid(project.process.pid)
+      check posix.getpgid(pid) == pid
+      waitFor project.stopWait()
+
+    test "stopping nimsuggest stops the processes it spawned":
+      let process = waitFor startProcess(
+        "sleep 60 & echo ready; wait",
+        options = {EvalCommand, ProcessGroup},
+        stdoutHandle = AsyncProcess.Pipe,
+      )
+      check waitFor(process.stdoutStream.readLine(sep = "\n")) == "ready"
+      waitFor Project(process: process).stopWait()
+      # `sleep` holds the other end of the pipe for as long as it lives
+      check waitFor process.stdoutStream.read().withTimeout(5.seconds)
+      waitFor process.closeWait()

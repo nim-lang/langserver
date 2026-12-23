@@ -9,6 +9,9 @@ import
   ./utils,
   ./protocol/types
 
+when defined(posix):
+  from std/posix import nil
+
 const REQUEST_TIMEOUT* = 120000
 const NIMSUGGEST_STARTUP_TIMEOUT* = 60000
 const HighestSupportedNimSuggestProtocolVersion = 4
@@ -261,10 +264,16 @@ proc name*(sug: Suggest): string =
 func isStopping*(self: Project): bool =
   self.stopping != nil
 
+proc terminateProcessGroup(p: AsyncProcessRef) =
+  when defined(posix):
+    if posix.kill(posix.Pid(-p.pid), posix.SIGTERM) != 0:
+      debug "No process group to terminate", pid = p.pid
+
 proc shutdownImpl(self: Project) {.async: (raises: []).} =
   # do not call concurrently; concurrent `waitForExit` crash
   debug "Stopping nimsuggest for ", root = self.file
   if self.process != nil:
+    self.process.terminateProcessGroup()
     await shutdownChildProcess(self.process)
 
 proc stopWait*(self: Project): Future[void].Raising([]) =
@@ -410,7 +419,7 @@ proc createNimsuggest*(
     result.process = await startProcess(
       nimsuggestPath,
       arguments = args,
-      options = {UsePath},
+      options = {UsePath, ProcessGroup},
       stdoutHandle = AsyncProcess.Pipe,
       stderrHandle = ProcessStreamHandle(),
     )
