@@ -261,6 +261,16 @@ suite "LSP endpoints":
       to(client.callTimeout("extension/status", newJObject()), NimLangServerStatus)
     check status.version == LSPVersion
 
+  test "only the files nimsuggest can handle are opened":
+    let dir = fixturePath("projects/hw")
+    for name in ["nim.cfg", "hw.nim.cfg", "README.md", "noext"]:
+      waitFor ls.didOpenFile(dir / name.Path, "--threads:on\n")
+      check dir / name.Path notin ls.openFiles
+    for name in ["other.nim", "other.nims", "other.nimble"]:
+      waitFor ls.didOpenFile(dir / name.Path, "")
+      check dir / name.Path in ls.openFiles
+      waitFor ls.didCloseFile(dir / name.Path)
+
   test "A position past the end of the file is answered, not crashed on":
     discard client.callTimeout(
       "textDocument/hover", %positionParams(helloWorldUri, 9999, 9999)
