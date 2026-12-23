@@ -96,6 +96,16 @@ suite "Nimsuggest project arguments":
     server = "app".Path / "server.nim".Path
     cli = "tools".Path / "cli.nim".Path
 
+  test "only the nimsuggest2 executable is nimsuggest2":
+    check isNimsuggest2("nimsuggest2")
+    check isNimsuggest2("nimsuggest2.exe")
+    check isNimsuggest2(("bin" / "nimsuggest2").addFileExt(ExeExt))
+    check not isNimsuggest2("")
+    check not isNimsuggest2("nimsuggest")
+    check not isNimsuggest2("nimsuggest20")
+    check not isNimsuggest2("nimsuggest2-old")
+    check not isNimsuggest2("nimsuggest2" / "nimsuggest")
+
   test "nimsuggest2 takes the other entry points":
     let nimsuggestPath = ("bin" / "nimsuggest2").addFileExt(ExeExt)
     check projectArgs(server, nimsuggestPath, @[server, cli]) == @[$server, $cli]

@@ -1206,7 +1206,10 @@ proc createOrRestartNimsuggestImpl(
         errorCallback = partial(onErrorCallback, ls)
         package = await ls.nimblePackage(projectFile)
         otherProjects =
-          if projectFile in package.entryPoints: package.entryPoints else: @[]
+          if projectFile in package.entryPoints:
+            package.entryPoints
+          else:
+            @[]
 
       debug "Creating new nimsuggest project",
         projectFile = projectFile, nimVersion = version, nimsuggestPath = nimsuggestPath

@@ -350,7 +350,7 @@ proc failedProject*(root: Path, errorMessage: string): Project =
   result.errorMessage = errorMessage
 
 proc isNimsuggest2*(nimsuggestPath: string): bool =
-  nimsuggestPath.splitFile.name.startsWith("nimsuggest2")
+  nimsuggestPath.splitFile.name == "nimsuggest2"
 
 proc projectArgs*(
     root: Path, nimsuggestPath: string, otherProjects: seq[Path]
