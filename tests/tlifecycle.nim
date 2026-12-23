@@ -101,6 +101,13 @@ proc tryConnect(socket: var Socket, port: Port): bool =
     socket.close()
     false
 
+proc tryConnect(client: LspSocketClient, port: Port): bool =
+  try:
+    waitFor client.connect("localhost", port)
+    true
+  except TransportError:
+    false
+
 suite "Nimlangserver process lifecycle":
   # Required for the rest of the tests
   test "the server binary has been built":
@@ -163,3 +170,28 @@ suite "Nimlangserver process lifecycle":
     let code = p.exitCodeWithin(60.seconds)
     check code != SigSegv
     check code == 0
+
+  # Windows has no SIGTERM, `terminate` kills the server right away there
+  when defined(posix):
+    test "SIGTERM stops nimsuggest before exiting":
+      let port = getNextFreePort()
+      let p = startServer(@["--socket", &"--port={port.int}"])
+      let client = newLspSocketClient()
+      check waitUntil(client.tryConnect(port), 30.seconds)
+      discard waitFor client.initialize(
+        initializeMsg(%fixtureUri("projects/hw/"), false)["params"]
+      )
+      client.notify("initialized", newJObject())
+      client.openFile("projects/hw/hw.nim")
+      waitFor client.ensureNimsuggestStarted("projects/hw/hw.nim")
+
+      let status = waitFor client.call("extension/status", newJObject())
+      check status["nimsuggestInstances"].len == 1
+      let nimsuggestPort = Port(status["nimsuggestInstances"][0]["port"].getInt)
+      var socket: Socket
+      check socket.tryConnect(nimsuggestPort)
+      socket.close()
+
+      check p.process.terminate().isOk
+      check p.exitCodeWithin(30.seconds) == 1
+      check not socket.tryConnect(nimsuggestPort)

@@ -179,19 +179,26 @@ proc main*(
   result.registerRoutes()
   result.startServer(cmdLineParams.port)
 
+when defined(posix):
+  proc waitExitSignal() {.async: (raises: [AsyncError, CancelledError]).} =
+    await waitSignal(SIGINT) or waitSignal(SIGTERM) or waitSignal(SIGHUP) or
+      waitSignal(SIGQUIT)
+
 when isMainModule:
   try:
     let ls = main(handleParams())
     asyncSpawn ls.tickLs()
 
-    when defined(posix):
-      onSignal(SIGINT, SIGTERM, SIGHUP, SIGQUIT):
-        exitnow(1)
-
+    let served = ls.serve()
     try:
-      waitFor ls.serve()
+      when defined(posix):
+        waitFor served or waitExitSignal()
+      else:
+        waitFor served
     finally:
       waitFor ls.shutdownNimsuggest()
+    if not served.finished:
+      quit(1)
   except Exception as e:
     error "Error in main"
     writeStackTrace e
