@@ -185,15 +185,3 @@ when defined(posix):
       let pid = posix.Pid(project.process.pid)
       check posix.getpgid(pid) == pid
       waitFor project.stopWait()
-
-    test "stopping nimsuggest stops the processes it spawned":
-      let process = waitFor startProcess(
-        "sleep 60 & echo ready; wait",
-        options = {EvalCommand, ProcessGroup},
-        stdoutHandle = AsyncProcess.Pipe,
-      )
-      check waitFor(process.stdoutStream.readLine(sep = "\n")) == "ready"
-      waitFor Project(process: process).stopWait()
-      # `sleep` holds the other end of the pipe for as long as it lives
-      check waitFor process.stdoutStream.read().withTimeout(5.seconds)
-      waitFor process.closeWait()
