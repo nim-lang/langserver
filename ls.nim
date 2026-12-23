@@ -602,16 +602,6 @@ proc getProjectFileAutoGuess*(
     path = dir
     inc up
 
-proc multiProjectFile(
-    ls: LanguageServer, conf: NlsConfig, package: NimblePackage, file: Path
-): Future[Path] {.async: (raises: [CancelledError, OSError]).} =
-  let nsPath = await ls.getNimsuggestPath(conf, file)
-  if package.entryPoints.len > 0 and file.splitFile.ext == ".nim" and
-      isNimsuggest2(nsPath):
-    package.entryPoints[0]
-  else:
-    Path("")
-
 proc getProjectFile*(
     ls: LanguageServer, file: Path
 ): Future[Path] {.async: (raises: [CancelledError, OSError, RegexError]).} =
@@ -641,15 +631,19 @@ proc getProjectFile*(
       trace "getProjectFile does not match",
         file = file, matchedRegex = mapping.fileRegex
 
+  if file.splitFile.ext in [".nimble", ".nims"]:
+    debug "NimScript file is its own project", file = file
+    return file
+
   let package = await ls.nimblePackage(file)
-  let multiProject = await ls.multiProjectFile(conf, package, file)
   result =
-    if multiProject.len > 0:
-      debug "Found nimble entry points", projectFile = multiProject
-      multiProject
-    elif package.projectFile.len > 0:
+    if package.projectFile.len > 0:
       debug "Found nimble project", projectFile = package.projectFile
       package.projectFile
+    elif package.entryPoints.len > 0 and
+      isNimsuggest2(await ls.getNimsuggestPath(conf, file)):
+      debug "Found nimble entry points", projectFile = package.entryPoints[0]
+      package.entryPoints[0]
     else:
       await ls.getProjectFileAutoGuess(file)
 
