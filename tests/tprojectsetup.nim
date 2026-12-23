@@ -231,68 +231,28 @@ suite "Nimble packages":
     else:
       check nimPath == some(findExe "nim")
 
-  when not defined(windows):
-    proc fakeNimsuggest(name: string): string =
-      ## A nimsuggest named `name` that, once started, reports a port as
-      ## `createNimsuggest` expects
-      result = getTempDir() / name & ".sh"
-      writeFile(
-        result,
-        "#!/bin/sh\n" & "case \"$*\" in\n" &
-          "  *--info:capabilities*) echo con ;;\n" &
-          "  *--info:protocolVer*) echo 4 ;;\n" & "  *) echo 1; exec sleep 60 ;;\n" &
-          "esac\n",
-      )
-      setFilePermissions(result, {fpUserRead, fpUserWrite, fpUserExec})
+  test "with nimsuggest2, every module of a package goes to its first entry point":
+    let package = projectsDir / "multientry"
+    let server = package / "app" / "server.nim"
+    ls.setWorkspaceConfiguration(NlsConfig(nimsuggestPath: some "nimsuggest2"))
+    defer:
+      ls.setWorkspaceConfiguration(NlsConfig())
+    # nimble dump also names `multientry.nim`, which does not exist
+    check (waitFor ls.getProjectFile(server)) == server
+    check ls.nimblePackages[package / "multientry.nimble"].entryPoints ==
+      @[server, package / "tools" / "cli.nim"]
+    check (waitFor ls.getProjectFile(package / "tools" / "cli.nim")) == server
+    check (waitFor ls.getProjectFile(package / "vendor" / "dep" / "dep.nim")) ==
+      server
+    check (waitFor ls.getProjectFile(package / "multientry.nimble")) !=
+      server
 
-    test "with nimsuggest2, every module of a package goes to its first entry point":
-      let package = projectsDir / "multientry"
-      let server = package / "app" / "server.nim"
-      ls.setWorkspaceConfiguration(
-        NlsConfig(nimsuggestPath: some fakeNimsuggest("nimsuggest2"))
-      )
-      defer:
-        ls.setWorkspaceConfiguration(NlsConfig())
-      # nimble dump also names `multientry.nim`, which does not exist
-      check (waitFor ls.getProjectFile(server)) == server
-      check ls.nimblePackages[package / "multientry.nimble"].entryPoints ==
-        @[server, package / "tools" / "cli.nim"]
-      check (waitFor ls.getProjectFile(package / "tools" / "cli.nim")) == server
-      check (waitFor ls.getProjectFile(package / "vendor" / "dep" / "dep.nim")) ==
-        server
-      check (waitFor ls.getProjectFile(package / "multientry.nimble")) !=
-        server
-
-    test "with another nimsuggest, the modules of a package without a project file are guessed":
-      let dep = projectsDir / "multientry" / "vendor" / "dep" / "dep.nim"
-      ls.setWorkspaceConfiguration(
-        NlsConfig(nimsuggestPath: some fakeNimsuggest("nimsuggest"))
-      )
-      defer:
-        ls.setWorkspaceConfiguration(NlsConfig())
-      check (waitFor ls.getProjectFile(dep)) == dep
-
-    test "nimsuggest2 is started with the other entry points":
-      let
-        package = projectsDir / "multientry"
-        server = package / "app" / "server.nim"
-        cli = package / "tools" / "cli.nim"
-      proc started(name: string): seq[string] =
-        let project = waitFor createNimsuggest(
-          server,
-          fakeNimsuggest(name),
-          "",
-          proc(pr: Project) {.async: (raises: []).} =
-            discard,
-          otherProjects = @[server, cli],
-        )
-        defer:
-          waitFor project.stopWait()
-        check not project.failed
-        project.ns.args
-
-      check started("nimsuggest2")[0 .. 2] == @[$server, $cli, "--v4"]
-      check started("nimsuggest")[0 .. 1] == @[$server, "--v4"]
+  test "with another nimsuggest, the modules of a package without a project file are guessed":
+    let dep = projectsDir / "multientry" / "vendor" / "dep" / "dep.nim"
+    ls.setWorkspaceConfiguration(NlsConfig(nimsuggestPath: some "nimsuggest"))
+    defer:
+      ls.setWorkspaceConfiguration(NlsConfig())
+    check (waitFor ls.getProjectFile(dep)) == dep
 
   test "no nimble dump is started once stopped":
     let nimbleFile = projectsDir / "multimodules" / "multimodules.nimble"

@@ -91,6 +91,19 @@ suite "Nimsuggest tests":
   #   check res1.waitFor.len == 2
   #   check res2.waitFor.len == 0
 
+suite "Nimsuggest project arguments":
+  let
+    server = "app".Path / "server.nim".Path
+    cli = "tools".Path / "cli.nim".Path
+
+  test "nimsuggest2 takes the other entry points":
+    let nimsuggestPath = ("bin" / "nimsuggest2").addFileExt(ExeExt)
+    check projectArgs(server, nimsuggestPath, @[server, cli]) == @[$server, $cli]
+
+  test "another nimsuggest takes only the project file":
+    let nimsuggestPath = ("bin" / "nimsuggest").addFileExt(ExeExt)
+    check projectArgs(server, nimsuggestPath, @[server, cli]) == @[$server]
+
 suite "Nimsuggest error handling":
   test "a dying nimsuggest fires the error callback exactly once":
     # Regression test for #428: markFailed fired errorCallback on every call,

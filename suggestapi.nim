@@ -354,6 +354,15 @@ proc supportsMultiProject*(nimsuggestPath: string): bool =
   ## entry points. Only nimsuggest2 does.
   nimsuggestPath.splitFile.name.startsWith("nimsuggest2")
 
+proc projectArgs*(
+    root: Path, nimsuggestPath: string, otherProjects: seq[Path]
+): seq[string] =
+  result = @[root.string]
+  if supportsMultiProject(nimsuggestPath):
+    for other in otherProjects:
+      if other != root:
+        result.add other.string
+
 proc createNimsuggest*(
     root: Path,
     nimsuggestPath: string,
@@ -396,12 +405,9 @@ proc createNimsuggest*(
     ns.protocolVersion = await detectNimsuggestVersion(root, nimsuggestPath, workingDir)
     if ns.protocolVersion > HighestSupportedNimSuggestProtocolVersion:
       ns.protocolVersion = HighestSupportedNimSuggestProtocolVersion
-    var args = @[root.string]
-    if supportsMultiProject(nimsuggestPath):
-      for other in otherProjects:
-        if other != root:
-          args.add other.string
-    args.add @["--v" & $ns.protocolVersion, "--autobind"] & extraArgs
+    var args =
+      projectArgs(root, nimsuggestPath, otherProjects) &
+      @["--v" & $ns.protocolVersion, "--autobind"] & extraArgs
     if ns.protocolVersion >= 4:
       args.add("--clientProcessId:" & $getCurrentProcessId())
     if enableLog:
