@@ -2,25 +2,25 @@
   "version": 2,
   "packages": {
     "nim": {
-      "version": "2.4.2",
-      "vcsRevision": "3fe48819f5baa86a6471f22c2755c6802dd5db1c",
+      "version": "2.4.4",
+      "vcsRevision": "7d053ad841b707bdfba14c3265f82f113228c94d",
       "url": "https://github.com/nim-lang/Nim.git",
       "downloadMethod": "git",
       "dependencies": [],
       "checksums": {
-        "sha1": "ca3c55dbfc8144af6b6ff0b3ff9a075959374e7c"
+        "sha1": "12ce9a766e6e7743b5eabb36c269f46eb3e252d4"
       }
     },
     "unittest2": {
-      "version": "0.3.0",
-      "vcsRevision": "19701632b4f287b3012a5e435a9d829b0f66c605",
-      "url": "https://github.com/status-im/nim-unittest2.git",
+      "version": "0.3.1",
+      "vcsRevision": "9c14a218c83a3ddfed738af909259bc8ae3e3055",
+      "url": "https://github.com/status-im/nim-unittest2",
       "downloadMethod": "git",
       "dependencies": [
         "nim"
       ],
       "checksums": {
-        "sha1": "a14b3648dc8bbbaefd0b16d9567b567cc264b042"
+        "sha1": "eb89cf1b7c057b6963482873e112695089c0e54b"
       }
     },
     "bearssl": {
@@ -75,8 +75,8 @@
       }
     },
     "stew": {
-      "version": "0.6.5",
-      "vcsRevision": "29c11c7264289cc4c423f0e0662effbc5fdc6f61",
+      "version": "0.7.0",
+      "vcsRevision": "ced574326cf6bf774bc3048e90d863d420c86e32",
       "url": "https://github.com/status-im/nim-stew",
       "downloadMethod": "git",
       "dependencies": [
@@ -85,7 +85,7 @@
         "unittest2"
       ],
       "checksums": {
-        "sha1": "a3a45ca328b113b531f4d3531d928a6f06eb3d71"
+        "sha1": "7901f172488133eb3bfd24e4a0204840ed12c24d"
       }
     },
     "testutils": {
@@ -119,8 +119,8 @@
       }
     },
     "chronos": {
-      "version": "4.4.1",
-      "vcsRevision": "40f8087c815403d64e3dd4044411022cc4bedd5b",
+      "version": "4.6.0",
+      "vcsRevision": "4df99a511ad12ee90fe758004c22d9e6fac83e60",
       "url": "https://github.com/status-im/nim-chronos",
       "downloadMethod": "git",
       "dependencies": [
@@ -132,7 +132,7 @@
         "unittest2"
       ],
       "checksums": {
-        "sha1": "38d45a837f3a9d51e5851615322bf48c90f7ac69"
+        "sha1": "9399c2664ead862fefef8b75a6956e5f5f68d5ab"
       }
     },
     "faststreams": {
@@ -165,8 +165,8 @@
       }
     },
     "json_serialization": {
-      "version": "0.5.0",
-      "vcsRevision": "5bd1d25bf33ad63093dfd949435bc92d6d722a75",
+      "version": "0.5.1",
+      "vcsRevision": "92a8a05528b0fbc1b4cd91e76daaae57c1ae3a47",
       "url": "https://github.com/status-im/nim-json-serialization",
       "downloadMethod": "git",
       "dependencies": [
@@ -177,7 +177,7 @@
         "stew"
       ],
       "checksums": {
-        "sha1": "6f94d86e67f3ede9f3dda2af20ef7fe4d4430bfc"
+        "sha1": "cbfdff6f245ea6764c28fb213f70b644dae74376"
       }
     },
     "chronicles": {
@@ -261,8 +261,8 @@
       }
     },
     "websock": {
-      "version": "0.4.2",
-      "vcsRevision": "3f7ec0e0241f0abe6b4d6a124c6a2b6755c4b9da",
+      "version": "0.5.0",
+      "vcsRevision": "828709b9b2e4672f6909c5eafe9d455dde6f0731",
       "url": "https://github.com/status-im/nim-websock",
       "downloadMethod": "git",
       "dependencies": [
@@ -277,12 +277,12 @@
         "zlib"
       ],
       "checksums": {
-        "sha1": "825a0cf9b225cd7135b06b7778280f2121164181"
+        "sha1": "1a702e02b67d3eb2a6c093359929675f70625b85"
       }
     },
     "json_rpc": {
-      "version": "#e00ae937ed3c35ca65dd2b674eebb9b4a31c19cc",
-      "vcsRevision": "e00ae937ed3c35ca65dd2b674eebb9b4a31c19cc",
+      "version": "0.8.0",
+      "vcsRevision": "cf506daf71fcfe85c4f8ac6a9571c6a561e8d6fd",
       "url": "https://github.com/status-im/nim-json-rpc",
       "downloadMethod": "git",
       "dependencies": [
@@ -299,7 +299,7 @@
         "websock"
       ],
       "checksums": {
-        "sha1": "d14267a4248dd3f42bc69274cb4de5c698ce0dfc"
+        "sha1": "e81ba578487591d4760e27ce4bf816db73553d5b"
       }
     }
   },
