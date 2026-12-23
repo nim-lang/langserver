@@ -191,29 +191,30 @@ suite "Nimlangserver extensions":
     check runTestsRes.suites[0].tests == 1
     check runTestsRes.suites[0].testResults[0].name == testName
 
-    test "calling extension/runTest with multiple test names should run the tests in the suite":
-      let initParams =
-        %*{
-          "processId": %getCurrentProcessId(),
-          "rootUri": fixtureUri("projects/testrunner/"),
-          "capabilities":
-            {"window": {"workDoneProgress": true}, "workspace": {"configuration": true}},
-        }
-      let initializeResult = waitFor client.initialize(initParams)
-      ls.setWorkspaceConfiguration(NlsConfig())
+  test "calling extension/runTest with multiple test names should run the tests in the suite":
+    let initParams =
+      %*{
+        "processId": %getCurrentProcessId(),
+        "rootUri": fixtureUri("projects/testrunner/"),
+        "capabilities":
+          {"window": {"workDoneProgress": true}, "workspace": {"configuration": true}},
+      }
+    let initializeResult = waitFor client.initialize(initParams)
+    ls.setWorkspaceConfiguration(NlsConfig())
 
-      let testNames = @["Sample Test", "Sample Test 2"]
-      let runTestsParams = RunTestParams(
-        entryPoint: "tests/projects/testrunner/tests/sampletests.nim".absolutePath,
-        testNames: some testNames,
-      )
-      let runTestsRes = client
-        .call("extension/runTests", jsonutils.toJson(runTestsParams))
-        .waitFor()
-        .jsonTo(RunTestProjectResult, Joptions(allowMissingKeys: true))
+    let testNames = @["Sample Test", "Sample Test 2"]
+    let runTestsParams = RunTestParams(
+      entryPoint: "tests/projects/testrunner/tests/sampletests.nim".absolutePath,
+      testNames: some testNames,
+    )
+    let runTestsRes = client
+      .call("extension/runTests", jsonutils.toJson(runTestsParams))
+      .waitFor()
+      .jsonTo(RunTestProjectResult, Joptions(allowMissingKeys: true))
 
     check runTestsRes.suites.len == 1
-  #   check runTestsRes.suites[0].tests == 2
+    check runTestsRes.suites[0].tests == 2
+    check runTestsRes.suites[0].testResults.mapIt(it.name) == testNames
 
   test "calling extension/runTest with a failing test should return the failure":
     let initParams =

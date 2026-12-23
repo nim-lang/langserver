@@ -36,6 +36,7 @@ const
   NIM_EXPAND_ARC_BY_DEFAULT* = false
   NIM_EXPAND_MACRO_BY_DEFAULT* = false
   NIM_MAX_NS_PROCESSES* = 1
+  NIMSUGGEST_EXTS = [".nim", ".nims", ".nimble"]
 
 type
   NlsNimsuggestConfig* = ref object of RootObj
@@ -1064,6 +1065,9 @@ proc tryGetNimsuggest*(
 proc didOpenFile*(
     ls: LanguageServer, path: Path, text: string
 ): Future[void] {.async: (raises: [CancelledError, OSError, IOError, RegexError]).} =
+  if path.splitFile.ext notin NIMSUGGEST_EXTS:
+    debug "Ignoring a document nimsuggest can't handle", path = path
+    return
   debug "New document opened:", path = path
   let file = open(ls.pathStorageLocation(path).string, fmWrite)
   let projectFileFuture = ls.getProjectFile(path)
