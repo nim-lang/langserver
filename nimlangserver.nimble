@@ -8,9 +8,9 @@ license = "MIT"
 bin = @["nimlangserver"]
 skipDirs = @["tests"]
 
-requires "nim >= 2.4.2",
-  "chronos >= 4.2.2",
-  "https://github.com/status-im/nim-json-rpc#e00ae937ed3c35ca65dd2b674eebb9b4a31c19cc",
+requires "nim >= 2.4.4",
+  "chronos >= 4.6.0",
+  "json_rpc >= 0.8.0",
   "with >= 0.5.0", "chronicles >= 0.12.2",
   "serialization >= 0.5.2", "json_serialization >= 0.4.4", "stew >= 0.5.0",
   "regex >= 0.26.3", "unittest2 >= 0.2.5"
