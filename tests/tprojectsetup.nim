@@ -214,6 +214,11 @@ suite "Nimble packages":
     check projectsDir / "vendored" / "vendored.nimble" in ls.nimblePackageLoads
     check (waitFor ls.getProjectFile(dep)) == projectsDir / "vendored" / "vendored.nim"
 
+  test "a NimScript file of a package is its own project":
+    let package = projectsDir / "vendored"
+    for file in [package / "vendored.nimble", package / "config.nims"]:
+      check (waitFor ls.getProjectFile(file)) == file
+
   test "nimsuggest runs in the folder of the file's package":
     let dep = projectsDir / "vendored" / "vendor" / "dep" / "dep.nim"
     check (waitFor ls.getWorkingDir(dep)) == projectsDir / "vendored"
@@ -244,8 +249,8 @@ suite "Nimble packages":
     check (waitFor ls.getProjectFile(package / "tools" / "cli.nim")) == server
     check (waitFor ls.getProjectFile(package / "vendor" / "dep" / "dep.nim")) ==
       server
-    check (waitFor ls.getProjectFile(package / "multientry.nimble")) !=
-      server
+    check (waitFor ls.getProjectFile(package / "multientry.nimble")) ==
+      package / "multientry.nimble"
 
   test "with another nimsuggest, the modules of a package without a project file are guessed":
     let dep = projectsDir / "multientry" / "vendor" / "dep" / "dep.nim"
