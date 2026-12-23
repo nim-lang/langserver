@@ -349,16 +349,14 @@ proc failedProject*(root: Path, errorMessage: string): Project =
   result.failed = true
   result.errorMessage = errorMessage
 
-proc supportsMultiProject*(nimsuggestPath: string): bool =
-  ## Whether nimsuggest takes several project files, eg: a nimble package's
-  ## entry points. Only nimsuggest2 does.
+proc isNimsuggest2*(nimsuggestPath: string): bool =
   nimsuggestPath.splitFile.name.startsWith("nimsuggest2")
 
 proc projectArgs*(
     root: Path, nimsuggestPath: string, otherProjects: seq[Path]
 ): seq[string] =
   result = @[root.string]
-  if supportsMultiProject(nimsuggestPath):
+  if isNimsuggest2(nimsuggestPath):
     for other in otherProjects:
       if other != root:
         result.add other.string

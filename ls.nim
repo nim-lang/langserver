@@ -607,7 +607,7 @@ proc multiProjectFile(
 ): Future[Path] {.async: (raises: [CancelledError, OSError]).} =
   let nsPath = await ls.getNimsuggestPath(conf, file)
   if package.entryPoints.len > 0 and file.splitFile.ext == ".nim" and
-      supportsMultiProject(nsPath):
+      isNimsuggest2(nsPath):
     package.entryPoints[0]
   else:
     Path("")
