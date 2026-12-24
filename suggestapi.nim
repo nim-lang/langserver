@@ -364,7 +364,7 @@ proc projectArgs*(
 func parallelBuildArgs*(
     nimsuggestPath: string, parallelBuild: Option[int]
 ): seq[string] =
-  if parallelBuild.isSome and isNimsuggest2(nimsuggestPath):
+  if parallelBuild.get(0) > 0 and isNimsuggest2(nimsuggestPath):
     result.add("--parallelBuild:" & $parallelBuild.get())
 
 proc createNimsuggest*(
