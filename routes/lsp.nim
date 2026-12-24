@@ -817,9 +817,7 @@ proc executeCommand*(
     debug "Clean build", projectFile = projectFile
     let project = ls.projectFiles.getOrDefault(projectFile)
     if project != nil and project.ns != nil:
-      let token = ls.createProgressToken()
-      ls.workDoneProgressCreate(token)
-      ls.progressBegin(token, fmt "Compiling project {projectFile}")
+      let token = ls.progressBegin(fmt "Compiling project {projectFile}")
       defer:
         ls.progressEnd(token)
       discard await project.ns.recompile()
