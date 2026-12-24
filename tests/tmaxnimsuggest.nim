@@ -1,4 +1,5 @@
 import
+  chronos,
   std/[options, json, os, sequtils, tables],
   json_rpc/[rpcclient],
   unittest2,
@@ -35,6 +36,11 @@ proc completes(client: LspSocketClient, uri: DocumentUri): bool =
     .call("textDocument/completion", %positionParams(uri, 4, 7))
     .wait(60.seconds)
   completion.len > 0
+
+proc releaseToWaiter(slots: AsyncSemaphore): bool =
+  ## Gives the held slot to a queued creation, or takes it back if there is none
+  slots.release2()
+  not slots.tryAcquire()
 
 suite "Single nimsuggest instance under concurrent opens":
   let cmdParams =
@@ -194,3 +200,62 @@ suite "Last used nimsuggest over the cap":
     check (waitFor ls.tryGetNimsuggest(hwPath)).isNone
     check ls.openFiles[hwPath].nimsuggestProject.len == 0
     check ls.projectFiles.len == 1
+
+suite "Nimsuggest instances starting at once":
+  let cmdParams =
+    CommandLineParams(mode: some lsp, transport: some socket, port: getNextFreePort())
+  let ls = main(cmdParams)
+  let client = newClient(cmdParams.port)
+  let rootPath = RootFile.fixturePath
+  # It doesn't exist, so it fails to start once it gets a slot
+  let nimsuggest2 = NlsConfig(nimsuggestPath: some("missing" / "nimsuggest2"))
+  discard waitFor client.initialize(initParams())
+
+  teardown:
+    waitFor ls.stopNimsuggests()
+
+  suiteTeardown:
+    waitFor ls.shutdownNimsuggest()
+
+  test "maxNimsuggestInits sets the slots":
+    ls.setWorkspaceConfiguration(NlsConfig())
+    check ls.nimsuggestInitSlots.availableSlots == 1
+    ls.setWorkspaceConfiguration(NlsConfig(maxNimsuggestInits: some 2))
+    check ls.nimsuggestInitSlots.availableSlots == 2
+    ls.setWorkspaceConfiguration(NlsConfig(maxNimsuggestInits: some 0))
+    check ls.nimsuggestInitSlots.availableSlots == int.high
+
+  test "the old nimsuggest starts without a slot":
+    ls.setWorkspaceConfiguration(NlsConfig())
+    check ls.nimsuggestInitSlots.tryAcquire()
+    waitFor ls.createOrRestartNimsuggest(rootPath).wait(60.seconds)
+    check not ls.projectFiles[rootPath].failed
+    ls.nimsuggestInitSlots.release2()
+
+  test "nimsuggest2 waits for a slot and gives it back":
+    ls.setWorkspaceConfiguration(nimsuggest2)
+    let slots = ls.nimsuggestInitSlots
+    check slots.tryAcquire()
+    let creation = ls.createOrRestartNimsuggest(rootPath)
+    check waitUntil(slots.releaseToWaiter(), 60.seconds)
+    waitFor creation.wait(60.seconds)
+    check ls.projectFiles[rootPath].failed
+    check slots.availableSlots == 1
+
+  test "changing maxNimsuggestInits while starting gives back the slot taken":
+    ls.setWorkspaceConfiguration(nimsuggest2)
+    let oldSlots = ls.nimsuggestInitSlots
+    check oldSlots.tryAcquire()
+    let creation = ls.createOrRestartNimsuggest(rootPath)
+    check waitUntil(oldSlots.releaseToWaiter(), 60.seconds)
+
+    ls.setWorkspaceConfiguration(NlsConfig(maxNimsuggestInits: some 1))
+    let newSlots = ls.nimsuggestInitSlots
+    check newSlots != oldSlots
+    # Taken, so a slot wrongly released into it shows up
+    check newSlots.tryAcquire()
+
+    waitFor creation.wait(60.seconds)
+    check oldSlots.availableSlots == 1
+    check newSlots.availableSlots == 0
+    newSlots.release2()

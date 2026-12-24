@@ -33,6 +33,7 @@ var editorConfiguration = %*[
     "maxNimsuggestProcesses": 0,
     "nimsuggestMaxMemory": 8000,
     "maxNimsuggestBuildProcesses": 2,
+    "maxNimsuggestInits": 3,
     "nimsuggestIdleTimeout": 120000,
   }
 ]
@@ -241,6 +242,7 @@ suite "LSP configuration pulled from the client":
     check conf.logNimsuggest == some false
     check conf.nimsuggestMaxMemory == some 8000
     check conf.maxNimsuggestBuildProcesses == some 2
+    check conf.maxNimsuggestInits == some 3
 
   test "the pulled configuration is what nimsuggest was started with":
     let status = to(
