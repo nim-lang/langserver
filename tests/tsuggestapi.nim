@@ -195,3 +195,13 @@ suite "Nimsuggest error handling":
     waitFor projectFut.cancelAndWait()
     check projectFut.cancelled
     check errorCount == 0
+
+suite "Nimsuggest parallel build":
+  test "nimsuggest2 gets --parallelBuild only when it is set":
+    check parallelBuildArgs("bin" / "nimsuggest2", some 2) == @["--parallelBuild:2"]
+    check parallelBuildArgs("bin" / "nimsuggest2.exe", some 2) == @["--parallelBuild:2"]
+    check parallelBuildArgs("bin" / "nimsuggest2", none int).len == 0
+    check parallelBuildArgs("bin" / "nimsuggest2", some 0).len == 0
+
+  test "the old nimsuggest never gets --parallelBuild":
+    check parallelBuildArgs("bin" / "nimsuggest", some 2).len == 0

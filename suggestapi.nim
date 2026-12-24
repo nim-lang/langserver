@@ -361,6 +361,12 @@ proc projectArgs*(
       if other != root:
         result.add other.string
 
+func parallelBuildArgs*(
+    nimsuggestPath: string, parallelBuild: Option[int]
+): seq[string] =
+  if parallelBuild.get(0) > 0 and isNimsuggest2(nimsuggestPath):
+    result.add("--parallelBuild:" & $parallelBuild.get())
+
 proc createNimsuggest*(
     root: Path,
     nimsuggestPath: string,
@@ -372,6 +378,7 @@ proc createNimsuggest*(
     maxMemory: Option[int] = none int,
     startupTimeout = NIMSUGGEST_STARTUP_TIMEOUT,
     otherProjects: seq[Path] = @[],
+    parallelBuild: Option[int] = none int,
 ): Future[Project] {.async: (raises: [CancelledError]).} =
   ## A nimsuggest that does not start is returned failed
   result = newProject(root, nimsuggestPath, version)
@@ -417,6 +424,7 @@ proc createNimsuggest*(
         args.add("--maxMemory:" & $maxMemory.get())
       else:
         warn "ignoring nimsuggestMaxMemory: nimsuggest has no --maxMemory support"
+    args.add(parallelBuildArgs(nimsuggestPath, parallelBuild))
     if nsExceptionInlayHints in ns.capabilities:
       if enableExceptionInlayHints:
         args.add("--exceptionInlayHints:on")
