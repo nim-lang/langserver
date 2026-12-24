@@ -1250,7 +1250,7 @@ proc createOrRestartNimsuggestImpl(
         projectFile = projectFile, nimVersion = version, nimsuggestPath = nimsuggestPath
 
       withSlot(ls.initSlots(nimsuggestPath)):
-        ls.withProgress(fmt "Starting nimsuggest for {projectFile.extractFilename}"):
+        withProgress(ls, fmt "Starting nimsuggest for {projectFile.extractFilename}"):
           await createNimsuggest(
             projectFile,
             nimsuggestPath,
