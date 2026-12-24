@@ -1,6 +1,6 @@
 import
   chronos,
-  std/[options, json, os, sequtils, tables],
+  std/[deques, importutils, options, json, os, sequtils, tables],
   json_rpc/[rpcclient],
   unittest2,
   ../[nimlangserver, ls, suggestapi, utils],
@@ -36,6 +36,10 @@ proc completes(client: LspSocketClient, uri: DocumentUri): bool =
     .call("textDocument/completion", %positionParams(uri, 4, 7))
     .wait(60.seconds)
   completion.len > 0
+
+proc waiting(slots: AsyncSemaphore): int =
+  privateAccess(AsyncSemaphore)
+  slots.waiters.len
 
 suite "Single nimsuggest instance under concurrent opens":
   let cmdParams =
@@ -232,9 +236,27 @@ suite "Nimsuggest instances starting at once":
     let slots = ls.nimsuggestInitSlots
     check slots.tryAcquire()
     let creation = ls.createOrRestartNimsuggest(rootPath)
-    check not waitUntil(creation.finished, timeout = 1.seconds)
-
+    check waitUntil(slots.waiting == 1, 60.seconds)
     slots.release2()
     waitFor creation.wait(60.seconds)
     check ls.projectFiles[rootPath].failed
     check slots.availableSlots == 1
+
+  test "changing maxNimsuggestInits while starting gives back the slot taken":
+    ls.setWorkspaceConfiguration(nimsuggest2)
+    let oldSlots = ls.nimsuggestInitSlots
+    check oldSlots.tryAcquire()
+    let creation = ls.createOrRestartNimsuggest(rootPath)
+    check waitUntil(oldSlots.waiting == 1, 60.seconds)
+
+    ls.setWorkspaceConfiguration(NlsConfig(maxNimsuggestInits: some 1))
+    let newSlots = ls.nimsuggestInitSlots
+    check newSlots != oldSlots
+    # Taken, so a slot wrongly released into it shows up
+    check newSlots.tryAcquire()
+
+    oldSlots.release2()
+    waitFor creation.wait(60.seconds)
+    check oldSlots.availableSlots == 1
+    check newSlots.availableSlots == 0
+    newSlots.release2()

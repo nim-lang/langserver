@@ -1184,7 +1184,7 @@ proc onErrorCallback(
       ls.sendStatusChanged()
 
 func initSlots(ls: LanguageServer, nimsuggestPath: string): AsyncSemaphore =
-  if nimsuggestPath.isNimsuggest2:
+  if isNimsuggest2(nimsuggestPath):
     ls.nimsuggestInitSlots
   else:
     newAsyncSemaphore(int.high)
