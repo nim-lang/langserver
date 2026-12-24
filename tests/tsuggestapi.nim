@@ -205,3 +205,11 @@ suite "Nimsuggest parallel build":
 
   test "the old nimsuggest never gets --parallelBuild":
     check parallelBuildArgs("bin" / "nimsuggest", some 2).len == 0
+
+suite "Nimsuggest startup timeout":
+  test "nimsuggest2 ignores the startup timeout":
+    check startupWait("bin" / "nimsuggest2", 5) == InfiniteDuration
+    check startupWait("bin" / "nimsuggest2.exe", 5) == InfiniteDuration
+
+  test "the old nimsuggest keeps the startup timeout":
+    check startupWait("bin" / "nimsuggest", 5) == 5.milliseconds

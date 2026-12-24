@@ -133,7 +133,7 @@ LSP configuration is supplied by the client/editor via `nim.*` settings.
 | `nim.maxNimsuggestInits`      | Maximum number of `nimsuggest2` processes starting at once, as each one builds its project on startup. The rest wait for their turn. `0` means unlimited. Default: `1`. Ignored unless the `nimsuggest` executable is named `nimsuggest2`. |
 | `nim.nimsuggestMaxMemory`     | Memory cap per `nimsuggest` process in MB. `nimsuggest` quits when the value is reached. `0` means unlimited. Default: `nimsuggest`'s own default (4000 MB). Requires a `nimsuggest` advertising the `maxMemory` capability; ignored otherwise. |
 | `nim.maxNimsuggestBuildProcesses` | Maximum number of parallel build jobs, passed to `nimsuggest2` as `--parallelBuild`. `0` means all cores. Default: `0`. Ignored unless the `nimsuggest` executable is named `nimsuggest2`. |
-| `nim.nimsuggestTimeout`       | Timeout in ms for the `nimsuggest` startup + initial compilation. Default: 60 seconds.                                                                            |
+| `nim.nimsuggestTimeout`       | Timeout in ms for the `nimsuggest` startup + initial compilation. Default: 60 seconds. Ignored when the `nimsuggest` executable is named `nimsuggest2`, which has no startup timeout. |
 
 ### Project mapping example
 

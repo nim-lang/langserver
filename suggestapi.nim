@@ -367,6 +367,12 @@ func parallelBuildArgs*(
   if parallelBuild.get(0) > 0 and isNimsuggest2(nimsuggestPath):
     result.add("--parallelBuild:" & $parallelBuild.get())
 
+func startupWait*(nimsuggestPath: string, startupTimeout: int): chronos.Duration =
+  if isNimsuggest2(nimsuggestPath):
+    InfiniteDuration
+  else:
+    chronos.milliseconds(startupTimeout)
+
 proc createNimsuggest*(
     root: Path,
     nimsuggestPath: string,
@@ -439,7 +445,7 @@ proc createNimsuggest*(
     )
     debug "Nimsuggest started with args", args = args
     ns.args = args
-    let timeout = chronos.milliseconds(startupTimeout)
+    let timeout = startupWait(nimsuggestPath, startupTimeout)
     let portLine = await result.process.stdoutStream.readLine(sep = "\n").wait(timeout)
     debug "Nimsuggest port", portLine = portLine
     ns.port =
