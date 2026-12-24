@@ -378,7 +378,7 @@ proc createNimsuggest*(
     maxMemory: Option[int] = none int,
     startupTimeout = NIMSUGGEST_STARTUP_TIMEOUT,
     otherProjects: seq[Path] = @[],
-    parallelBuild: Option[int] = none int
+    parallelBuild: Option[int] = none int,
 ): Future[Project] {.async: (raises: [CancelledError]).} =
   ## A nimsuggest that does not start is returned failed
   result = newProject(root, nimsuggestPath, version)
