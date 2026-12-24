@@ -46,6 +46,11 @@ proc progressKinds(client: LspSocketClient, token: string): seq[string] =
     if params["token"].getStr == token:
       result.add params["value"]["kind"].getStr
 
+proc progressTitle(client: LspSocketClient, token: string): string =
+  for params in client.calls["$/progress"]:
+    if params["token"].getStr == token and params["value"]["kind"].getStr == "begin":
+      return params["value"]["title"].getStr
+
 proc newTokens(client: LspSocketClient, since: int): seq[string] =
   client.createdTokens()[since ..^ 1]
 
@@ -117,3 +122,34 @@ suite "Progress of project checks":
 
     check waitUntil(client.newTokens(created).len == 1, 60.seconds)
     check waitUntil(client.isEnded(client.newTokens(created)[0]), 60.seconds)
+
+suite "Progress of nimsuggest creations":
+  let (ls, client) = startServer()
+
+  suiteTeardown:
+    waitFor ls.shutdownNimsuggest()
+
+  test "a nimsuggest creation reports its progress":
+    let created = client.createdTokens().len
+    waitFor ls.createOrRestartNimsuggest(RootFile.fixturePath).wait(60.seconds)
+    check not ls.projectFiles[RootFile.fixturePath].failed
+
+    check waitUntil(client.newTokens(created).len == 1)
+    let token = client.newTokens(created)[0]
+    check waitUntil(client.isEnded(token))
+    check client.progressTitle(token) == "Starting nimsuggest for rootmodule.nim"
+
+  test "the progress of a failed nimsuggest creation is ended":
+    ls.setWorkspaceConfiguration(
+      NlsConfig(
+        nimsuggestPath: some("missing" / "nimsuggest"),
+        autoCheckFile: some false,
+        autoCheckProject: some false,
+      )
+    )
+    let created = client.createdTokens().len
+    waitFor ls.createOrRestartNimsuggest(RootFile.fixturePath).wait(60.seconds)
+    check ls.projectFiles[RootFile.fixturePath].failed
+
+    check waitUntil(client.newTokens(created).len == 1)
+    check waitUntil(client.isEnded(client.newTokens(created)[0]))

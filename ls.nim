@@ -1241,6 +1241,13 @@ proc createOrRestartNimsuggestImpl(
         projectFile = projectFile, nimVersion = version, nimsuggestPath = nimsuggestPath
 
       withSlot(ls.initSlots(nimsuggestPath)):
+        let token = ls.createProgressToken()
+        ls.workDoneProgressCreate(token)
+        ls.progressBegin(
+          token, fmt "Starting nimsuggest for {projectFile.extractFilename}"
+        )
+        defer:
+          ls.progressEnd(token)
         await createNimsuggest(
           projectFile,
           nimsuggestPath,
