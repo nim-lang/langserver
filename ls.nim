@@ -753,6 +753,15 @@ proc workDoneProgressCreate*(ls: LanguageServer, token: ProgressToken) =
       "window/workDoneProgress/create", WorkDoneProgressCreateParams(token: token)
     )
 
+template withProgress(ls: LanguageServer, title: string, body: untyped): untyped =
+  let token = ls.createProgressToken()
+  ls.workDoneProgressCreate(token)
+  ls.progressBegin(token, title)
+  try:
+    body
+  finally:
+    ls.progressEnd(token)
+
 proc cancelPendingFileChecks*(ls: LanguageServer, nimsuggest: Nimsuggest) =
   # stop all checks on file level if we are going to run checks on project
   # level.
@@ -1241,19 +1250,20 @@ proc createOrRestartNimsuggestImpl(
         projectFile = projectFile, nimVersion = version, nimsuggestPath = nimsuggestPath
 
       withSlot(ls.initSlots(nimsuggestPath)):
-        await createNimsuggest(
-          projectFile,
-          nimsuggestPath,
-          version,
-          errorCallback,
-          workingDir,
-          configuration.logNimsuggest.get(false),
-          configuration.exceptionHintsEnabled,
-          configuration.nimsuggestMaxMemory,
-          configuration.nimsuggestTimeout.get(NIMSUGGEST_STARTUP_TIMEOUT),
-          otherProjects,
-          configuration.maxNimsuggestBuildProcesses,
-        )
+        withProgress(ls, fmt "Starting nimsuggest for {projectFile.extractFilename}"):
+          await createNimsuggest(
+            projectFile,
+            nimsuggestPath,
+            version,
+            errorCallback,
+            workingDir,
+            configuration.logNimsuggest.get(false),
+            configuration.exceptionHintsEnabled,
+            configuration.nimsuggestMaxMemory,
+            configuration.nimsuggestTimeout.get(NIMSUGGEST_STARTUP_TIMEOUT),
+            otherProjects,
+            configuration.maxNimsuggestBuildProcesses,
+          )
     except CancelledError as exc:
       debug "Create/restart nimsuggest cancelled", projectFile = projectFile
       raise exc
