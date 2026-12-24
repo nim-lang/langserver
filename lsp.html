@@ -280,7 +280,7 @@ EOF
 <tr><td><code>nim.maxNimsuggestInits</code></td><td>Maximum number of <code>nimsuggest2</code> processes starting at once, as each one builds its project on startup. The rest wait for their turn. <code>0</code> means unlimited. Default: <code>1</code>. Ignored unless the <code>nimsuggest</code> executable is named <code>nimsuggest2</code>.</td></tr>
 <tr><td><code>nim.nimsuggestMaxMemory</code></td><td>Memory cap per <code>nimsuggest</code> process in MB. <code>nimsuggest</code> quits when the value is reached. <code>0</code> means unlimited. Default: <code>nimsuggest</code>'s own default (4000 MB). Requires a <code>nimsuggest</code> advertising the <code>maxMemory</code> capability; ignored otherwise.</td></tr>
 <tr><td><code>nim.maxNimsuggestBuildProcesses</code></td><td>Maximum number of parallel build jobs, passed to <code>nimsuggest2</code> as <code>--parallelBuild</code>. <code>0</code> means all cores. Default: <code>0</code>. Ignored unless the <code>nimsuggest</code> executable is named <code>nimsuggest2</code>.</td></tr>
-<tr><td><code>nim.nimsuggestTimeout</code></td><td>Timeout in ms for the <code>nimsuggest</code> startup + initial compilation. Default: 60 seconds.</td></tr>
+<tr><td><code>nim.nimsuggestTimeout</code></td><td>Timeout in ms for the <code>nimsuggest</code> startup + initial compilation. Default: 60 seconds. Ignored when the <code>nimsuggest</code> executable is named <code>nimsuggest2</code>, which has no startup timeout.</td></tr>
 </tbody></table>
 </div>
 <h3 id="project-mapping-example"><a class="header" href="#project-mapping-example">Project mapping example</a></h3>
