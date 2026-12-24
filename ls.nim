@@ -1195,10 +1195,7 @@ template withSlot(slots: AsyncSemaphore, body: untyped): untyped =
   try:
     body
   finally:
-    try:
-      semaphore.release()
-    except AsyncSemaphoreError as exc:
-      raiseAssert exc.msg
+    semaphore.release2()
 
 proc createOrRestartNimsuggestImpl(
     ls: LanguageServer, projectFile: Path, path: Path

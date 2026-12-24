@@ -225,7 +225,7 @@ suite "Nimsuggest instances starting at once":
     check ls.nimsuggestInitSlots.tryAcquire()
     waitFor ls.createOrRestartNimsuggest(rootPath).wait(60.seconds)
     check not ls.projectFiles[rootPath].failed
-    ls.nimsuggestInitSlots.release()
+    ls.nimsuggestInitSlots.release2()
 
   test "nimsuggest2 waits for a slot and gives it back":
     ls.setWorkspaceConfiguration(nimsuggest2)
@@ -234,7 +234,7 @@ suite "Nimsuggest instances starting at once":
     let creation = ls.createOrRestartNimsuggest(rootPath)
     check not waitUntil(creation.finished, timeout = 1.seconds)
 
-    slots.release()
+    slots.release2()
     waitFor creation.wait(60.seconds)
     check ls.projectFiles[rootPath].failed
     check slots.availableSlots == 1
