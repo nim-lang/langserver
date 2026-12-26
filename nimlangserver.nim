@@ -82,6 +82,46 @@ proc registerLspRoutes(srv: RpcServer, ls: LanguageServer) =
   )
   srv.register("$/setTrace", wrapRpc(partial(lsp.setTrace, ls)))
 
+func configurationSection(md: string): string =
+  ## The text under the `## Configuration` heading of the LSP docs, up to the
+  ## next heading. Empty if the heading is missing.
+  const heading = "\n## Configuration\n"
+  let start = md.find(heading)
+  if start < 0:
+    return ""
+  let body = md[start + heading.len .. ^1]
+  let stop = body.find("\n##")
+  if stop < 0:
+    body
+  else:
+    body[0 ..< stop]
+
+func formatForConsole(md: string): string =
+  var inCodeBlock = false
+  result = ""
+  for line in md.splitLines():
+    if line.startsWith("```"):
+      inCodeBlock = not inCodeBlock
+      continue
+
+    var cleaned = line
+    if not inCodeBlock:
+      cleaned = cleaned.multiReplace([("`", ""), ("\\", "")])
+
+    if cleaned.len > 0:
+      result.add(cleaned & "\n")
+
+  result = result.strip()
+
+const lspDocs = staticRead("book/src/lsp.md")
+static:
+  doAssert configurationSection(lspDocs).len > 0,
+    "book/src/lsp.md needs a `## Configuration` section: `--help` prints it"
+
+proc configurationHelp*(): string =
+  ## The configuration options, as listed by `--help`.
+  formatForConsole(configurationSection(lspDocs))
+
 proc showHelp() =
   echo "nimlangserver: The Nim Language Server"
   echo "Version: ", LSPVersion
@@ -95,28 +135,8 @@ proc showHelp() =
   echo "  --socket                 Use socket transport"
   echo "  --port=<port>            Port to use for socket transport"
   echo ""
-  const readme = staticRead("README.md")
   echo "CONFIGURATION OPTIONS"
-
-  proc formatForConsole(md: string): string =
-    var inCodeBlock = false
-    result = ""
-    for line in md.splitLines():
-      if line.startsWith("```"):
-        inCodeBlock = not inCodeBlock
-        continue
-
-      var cleaned = line
-      if not inCodeBlock:
-        cleaned = cleaned.multiReplace([("`", ""), ("\\", "")])
-
-      if cleaned.len > 0:
-        result.add(cleaned & "\n")
-
-    result = result.strip()
-
-  let section = readme.split("## Configuration Options")[1].split("##")[0]
-  echo formatForConsole(section)
+  echo configurationHelp()
   quit(0)
 
 proc handleParams(): CommandLineParams {.raises: [IOError, OSError, ValueError].} =
