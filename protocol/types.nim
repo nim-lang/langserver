@@ -113,6 +113,7 @@ extendTypes:
       command*: Option[Command]
       title*: string
       kind*: Option[string]
+      edit*: Option[WorkspaceEdit]
 
     # https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textEdit
     TextEdit* = object
@@ -122,6 +123,11 @@ extendTypes:
     # https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#workspaceEdit
     WorkspaceEdit* = object
       changes*: Option[Table[DocumentUri, seq[TextEdit]]]
+      documentChanges*: OptionalSeq[TextDocumentEdit]
+
+    TextDocumentEdit* = object
+      textDocument*: VersionedTextDocumentIdentifier
+      edits*: seq[TextEdit]
 
     # https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#textDocumentIdentifier
     TextDocumentIdentifier* = object
@@ -240,7 +246,11 @@ extendTypes:
       refreshSupport*: Option[bool]
 
     # https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#workspaceClientCapabilities
+    WorkspaceEditClientCapabilities* = object
+      documentChanges*: Option[bool]
+
     WorkspaceClientCapabilities* = object
+      workspaceEdit*: Option[WorkspaceEditClientCapabilities]
       didChangeConfiguration*: Option[DidChangeConfigurationClientCapabilities]
       didChangeWatchedFiles*: Option[DidChangeWatchedFilesClientCapabilities]
       executeCommand*: Option[ExecuteCommandClientCapabilities]
@@ -627,8 +637,16 @@ extendTypes:
         markup*: MarkupContent
 
     # https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#completionItem
+    CompletionItemLabelDetails* = object
+      description*: string
+
     CompletionItem* = object
       label*: string
+      labelDetails*: Option[CompletionItemLabelDetails]
+      sortText*: Option[string]
+      filterText*: Option[string]
+      textEdit*: Option[TextEdit]
+      additionalTextEdits*: Option[seq[TextEdit]]
       kind*: Option[int]
       detail*: Option[string]
       documentation*: Option[CompletionItemDocumentation]
@@ -735,6 +753,7 @@ extendTypes:
     # https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#codeActionContext
     CodeActionContext* = object
       diagnostics*: seq[Diagnostic]
+      only*: OptionalSeq[string]
 
     # https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#formattingOptions
     FormattingOptions* = object
@@ -1127,6 +1146,7 @@ LspJson.useDefaultReaderFor(DidChangeWatchedFilesClientCapabilities)
 LspJson.useDefaultReaderFor(ExecuteCommandClientCapabilities)
 LspJson.useDefaultReaderFor(InlayHintWorkspaceClientCapabilities)
 LspJson.useDefaultReaderFor(DiagnosticWorkspaceClientCapabilities)
+LspJson.useDefaultReaderFor(WorkspaceEditClientCapabilities)
 LspJson.useDefaultReaderFor(WorkspaceClientCapabilities)
 LspJson.useDefaultReaderFor(CompletionClientCapabilities)
 LspJson.useDefaultReaderFor(HoverClientCapabilities)
@@ -1181,9 +1201,11 @@ LspJson.useDefaultReaderFor(ListTestsParams)
 LspJson.useDefaultReaderFor(RunTestParams)
 
 LspJson.useDefaultWriterFor(Command)
-LspJson.useDefaultWriterFor(CodeAction)
 LspJson.useDefaultWriterFor(TextEdit)
+LspJson.useDefaultWriterFor(VersionedTextDocumentIdentifier)
+LspJson.useDefaultWriterFor(TextDocumentEdit)
 LspJson.useDefaultWriterFor(WorkspaceEdit)
+LspJson.useDefaultWriterFor(CodeAction)
 LspJson.useDefaultWriterFor(WorkDoneProgressBegin)
 LspJson.useDefaultWriterFor(WorkDoneProgressEnd)
 LspJson.useDefaultWriterFor(ProgressParams[WorkDoneProgressBegin])
@@ -1233,6 +1255,7 @@ LspJson.useDefaultWriterFor(ApplyWorkspaceEditParams)
 LspJson.useDefaultReaderFor(ApplyWorkspaceEditResult)
 LspJson.useDefaultWriterFor(PublishDiagnosticsParams)
 LspJson.useOneOfWriterFor(CompletionItemDocumentation)
+LspJson.useDefaultWriterFor(CompletionItemLabelDetails)
 LspJson.useDefaultWriterFor(CompletionItem)
 LspJson.useDefaultWriterFor(MarkedStringOption)
 LspJson.useOneOfWriterFor(MarkedString)

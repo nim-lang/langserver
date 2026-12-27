@@ -13,7 +13,7 @@ import
   json_serialization,
   regex,
   stew/byteutils,
-  ../[testrunner, nimexpand, suggestapi, trackapi, ls, utils],
+  ../[testrunner, nimexpand, suggestapi, trackapi, ls, utils, importactions, importindex],
   ../protocol/[enums, types]
 
 import macros except error
@@ -123,6 +123,10 @@ proc toCompletionItem(suggest: Suggest): CompletionItem =
       detail: some nimSymDetails(suggest),
     )
 
+proc exportsForFile(ls: LanguageServer, path: Path, ns: Nimsuggest): seq[ExportedName] =
+  ls.importCatalog.exportsFor(path.string, ns.nimsuggestPath, ns.version,
+    if ns.project != nil: ns.project.nimblePaths.string else: "")
+
 proc completion*(
     ls: LanguageServer, params: CompletionParams
 ): Future[seq[CompletionItem]] {.
@@ -135,15 +139,29 @@ proc completion*(
 .} =
   ls.checkInitialized()
   let path = params.textDocument.uri.uriToPath
+  let document = ls.openFiles.getOrDefault(path)
+  let generation = if document == nil: 0.uint else: document.edits
   with params.position:
     let nimsuggest = await ls.tryGetNimsuggest(path)
     if nimsuggest.isNone():
       return @[]
+    if document != ls.openFiles.getOrDefault(path) or
+        (document != nil and generation != document.edits):
+      return @[]
     let ch = ls.getCharacter(path, line.int, character.int)
     if ch.isNone:
       return @[]
+    let buffer = if generation > 0: ls.pathStorageLocation(path) else: ls.pathToStash(path)
+    # Refresh the module graph before sug resolves an imported name (Nim 2.4.4).
+    # Running the configured diagnostics backend here can spawn nim check on
+    # each keystroke without updating nimsuggest's view of the unsaved file.
+    if document != nil and document.importsChanged:
+      discard await nimsuggest.get.chkFile(path, buffer)
+      if document != ls.openFiles.getOrDefault(path) or generation != document.edits:
+        return @[]
+      document.importsChanged = false
     let completions =
-      await nimsuggest.get.sug(path, ls.pathToStash(path), line.int + 1, ch.get)
+      await nimsuggest.get.sug(path, buffer, line.int + 1, ch.get)
     result = completions.map(toCompletionItem)
 
     if ls.lspClientCapabilities.supportSignatureHelp() and
@@ -154,6 +172,11 @@ proc completion*(
         if completion.label notin unique:
           unique[completion.label] = completion
       result = unique.values.toSeq
+
+    if document != nil and document == ls.openFiles.getOrDefault(path) and
+        generation == document.edits:
+      result.addImportCompletions(document.bufferText, params.position, ch.get,
+        ls.exportsForFile(path, nimsuggest.get))
 
 proc toLocation*(suggest: Suggest): Location =
   return Location(uri: pathToUri(suggest.filePath), `range`: toLabelRange(suggest))
@@ -748,8 +771,28 @@ proc codeAction*(
       (raises: [ApplicationError, CancelledError, OSError, RegexError, UriParseError])
 .} =
   ls.checkInitialized()
-  let projectFile = await ls.projectFileWait(params.textDocument.uri.uriToPath)
-  return @[
+  let path = params.textDocument.uri.uriToPath
+  let info = ls.openFiles.getOrDefault(path)
+  let generation = if info == nil: 0.uint else: info.edits
+  let projectFile = await ls.projectFileWait(path)
+  let only = params.context.only.get(@[])
+  if info != nil and info == ls.openFiles.getOrDefault(path) and generation == info.edits and
+      (only.len == 0 or "quickfix" in only):
+    let versioned = ls.lspClientCapabilities.workspace
+      .get(WorkspaceClientCapabilities()).workspaceEdit
+      .get(WorkspaceEditClientCapabilities()).documentChanges
+      .get(false)
+    if info.publishedDiagnostics.len > 0:
+      let project = ls.projectFiles.getOrDefault(projectFile)
+      let entries = if project != nil and project.ns != nil:
+          ls.exportsForFile(path, project.ns)
+        else: @stdExports
+      result = importActions(
+        info.bufferText, info.bufferVersion, info.publishedDiagnostics, params, versioned, entries
+      )
+  if only.len > 0 and "source" notin only:
+    return
+  result.add @[
     CodeAction(
       title: "Clean build",
       kind: some "source",
@@ -1186,6 +1229,12 @@ proc setTrace*(
   ls.checkInitialized()
   debug "setTrace", value = params.value
 
+func importLines(text: string): seq[string] =
+  for line in text.splitLines:
+    let trimmed = line.strip()
+    if trimmed.startsWith("import ") or trimmed.startsWith("from "):
+      result.add trimmed
+
 proc didChange*(
     ls: LanguageServer, params: DidChangeTextDocumentParams
 ): Future[void] {.
@@ -1207,6 +1256,10 @@ proc didChange*(
     inc info.edits
     info.fingerTable = @[]
     let text = contentChanges[0].text
+    info.importsChanged = info.importsChanged or importLines(info.bufferText) != importLines(text)
+    info.bufferText = text
+    info.bufferVersion = textDocument.version
+    info.publishedDiagnostics.setLen(0)
     let file = open(ls.pathStorageLocation(path).string, fmWrite)
     try:
       for line in text.splitLines:
@@ -1260,6 +1313,7 @@ proc didSave*(
     )
 .} =
   ls.checkInitialized()
+  ls.importCatalog.invalidate()
   let
     path = params.textDocument.uri.uriToPath
     config = await ls.workspaceConfigurationWait()
@@ -1293,13 +1347,17 @@ proc didOpen*(
     )
 .} =
   ls.checkInitialized()
-  await ls.didOpenFile(params.textDocument.uri.uriToPath, params.textDocument.text)
+  await ls.didOpenFile(
+    params.textDocument.uri.uriToPath, params.textDocument.text,
+    params.textDocument.version,
+  )
 
 proc didChangeWatchedFiles*(
     ls: LanguageServer, params: DidChangeWatchedFilesParams
 ): Future[void] {.async: (raises: [ApplicationError, CancelledError]).} =
   ls.checkInitialized()
   debug "Watched files changed", changes = params.changes.len
+  ls.importCatalog.invalidate()
   let conf = await ls.workspaceConfigurationWait()
   if conf.autoCheckProject.get(true) and conf.checkOnSave.get(true) and
       not conf.useNimCheck.get(USE_NIM_CHECK_BY_DEFAULT):
