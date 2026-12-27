@@ -14,7 +14,7 @@ import
   regex,
   stew/byteutils,
   ./protocol/[enums, types],
-  ./[suggestapi, utils, nimcheck]
+  ./[suggestapi, utils, nimcheck, importindex]
 
 export RegexError
 
@@ -102,6 +102,10 @@ type
     nim*: Option[NlsConfig]
 
   NlsFileInfo* = ref object of RootObj
+    bufferText*: string
+    bufferVersion*: int
+    importsChanged*: bool
+    publishedDiagnostics*: seq[Diagnostic]
     projectFile*: Future[Path].Raising([CancelledError, OSError, RegexError])
     changed*: bool
     fingerTable*: seq[seq[tuple[u16pos, offset: int]]]
@@ -157,6 +161,7 @@ type
     callAction*: CallAction
     onExit*: OnExitCallback
     workspaceFolders*: seq[Path]
+    importCatalog*: ImportCatalog
     projectFiles*: Table[Path, Project]
     nimsuggestCreations*: Table[Path, Future[void].Raising([CancelledError])]
     nimsuggestInitSlots*: AsyncSemaphore
@@ -881,6 +886,9 @@ proc sendDiagnostics*(
     uri: pathToUri(path),
     diagnostics: diagnostics.map(x => x.toUtf16Pos(ls).toDiagnostic),
   )
+  let info = ls.openFiles.getOrDefault(path)
+  if info != nil:
+    info.publishedDiagnostics = params.diagnostics
   ls.notify("textDocument/publishDiagnostics", params)
   if diagnostics.len != 0:
     ls.filesWithDiags.incl path
@@ -1080,7 +1088,7 @@ proc tryGetNimsuggest*(
   await ls.getNimsuggest(path)
 
 proc didOpenFile*(
-    ls: LanguageServer, path: Path, text: string
+    ls: LanguageServer, path: Path, text: string, version = 0
 ): Future[void] {.async: (raises: [CancelledError, OSError, IOError, RegexError]).} =
   if path.splitFile.ext notin NIMSUGGEST_EXTS:
     debug "Ignoring a document nimsuggest can't handle", path = path
@@ -1089,7 +1097,12 @@ proc didOpenFile*(
   let file = open(ls.pathStorageLocation(path).string, fmWrite)
   let projectFileFuture = ls.getProjectFile(path)
   let openFile = NlsFileInfo(
-    projectFile: projectFileFuture, changed: false, fingerTable: @[], path: path
+    bufferText: text,
+    bufferVersion: version,
+    projectFile: projectFileFuture,
+    changed: false,
+    fingerTable: @[],
+    path: path,
   )
   ls.openFiles[path] = openFile
 
@@ -1481,11 +1494,16 @@ proc checkFile*(
   let dirtyFile =
     if closed:
       path
+    elif edits > 0:
+      # Undo can restore the bytes on disk. A path-only chkFile can then reuse
+      # the previous dirty buffer's diagnostics. didChange also stashes undo.
+      ls.pathStorageLocation(path)
     else:
       ls.pathToStash(path)
   if ns.isSome:
     let diagnostics = await ns.get().chkFile(path, dirtyFile)
     if file.edits == edits:
+      file.importsChanged = false
       ls.sendDiagnostics(diagnostics, path)
 
 proc didCloseFile*(

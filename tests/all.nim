@@ -1,6 +1,6 @@
 {.warning[UnusedImport]: off.}
 
-import ./[tsuggestapi, tnimlangserver]
+import ./[tsuggestapi, tnimlangserver, timportactions]
 
 # XXX getNimPath's nimsuggestPath missing ExeExt
 #when not defined(windows):
