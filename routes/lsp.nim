@@ -718,13 +718,15 @@ proc inlayHint*(
     let ch = ls.getCharacter(path, start.line.int, start.character.int)
     if ch.isNone:
       return @[]
+    # The range may end past the last line, where no hint can start.
+    let endCh = ls.getCharacter(path, `end`.line.int, `end`.character.int).get(0)
     let suggestions = await nimsuggest.get.inlayHints(
       path,
       ls.pathToStash(path),
       start.line.int + 1,
       ch.get,
       `end`.line.int + 1,
-      ch.get,
+      endCh,
       " +exceptionHints +parameterHints",
     )
     result = suggestions

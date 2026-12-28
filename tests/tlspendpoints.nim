@@ -458,6 +458,27 @@ suite "LSP endpoints":
     check nonAscii[0].location.range.start.line.int == 0
     check nonAscii[0].location.range.start.character.int == 5
 
+  test "inlayHint answers for exactly the requested range":
+    proc hintLines(startLine, startCol, endLine, endCol: int): seq[int] =
+      let params =
+        %*{
+          "textDocument": {"uri": helloWorldUri},
+          "range": {
+            "start": {"line": startLine, "character": startCol},
+            "end": {"line": endLine, "character": endCol},
+          },
+        }
+      client.callTimeout("textDocument/inlayHint", params).mapIt(
+        it["position"]["line"].getInt
+      )
+
+    # "var bbb = 100" is on line 2 and "let a안녕bcd = 0" on line 35, the last one
+    check hintLines(2, 0, 2, 13) == @[2]
+    check hintLines(1, 10, 2, 0).len == 0
+    check hintLines(35, 0, 35, 14) == @[35]
+    check hintLines(35, 0, 36, 0) == @[35]
+    check hintLines(35, 0, 100, 0) == @[35]
+
   test "documentHighlight reports UTF-16 columns for a non ascii identifier":
     let highlights = to(
       client.callTimeout(
